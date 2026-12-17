@@ -208,7 +208,8 @@ func (p *NDPacket) ParseRAPrefixes() []RAPrefix {
 }
 
 // Sanitize normalizes the packet, marks proxied RAs, and optionally rewrites LLA options and RA source.
-func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
+func (p *NDPacket) Sanitize(egress *Port, cfg *Config) []byte {
+	rewriteOpts := !cfg.NoRewrite
 	if !rewriteOpts && p.Type() != layers.ICMPv6TypeRouterAdvertisement {
 		// No rewriting needed, just return a copy
 		return append([]byte(nil), p.raw...)
@@ -255,6 +256,10 @@ func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
 		if raLayer := p.getLayer(layers.LayerTypeICMPv6RouterAdvertisement); raLayer != nil {
 			ra := raLayer.(*layers.ICMPv6RouterAdvertisement)
 			ra.Flags |= RAProxyFlag
+			// A zero lifetime explicitly withdraws the default router.
+			if ra.RouterLifetime != 0 {
+				ra.RouterLifetime = max(ra.RouterLifetime, cfg.RAMinLifetime)
+			}
 			if rewriteOpts {
 				// Rewrite source link-layer address option if it exists
 				ra.Options = rewriteOptions(ra.Options, egress.HW, layers.ICMPv6OptSourceAddress)

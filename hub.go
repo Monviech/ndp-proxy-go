@@ -271,7 +271,7 @@ func (h *Hub) forwardDownToUp(ctx context.Context, src *Port, idx int) {
 			}
 
 			// Forward to upstream
-			buf := ndPkt.Sanitize(h.Up, !h.Config.NoRewrite)
+			buf := ndPkt.Sanitize(h.Up, h.Config)
 			h.Up.Write(buf, h.Up.HW, nil)
 		}
 	}
@@ -386,7 +386,7 @@ func (h *Hub) forwardUpToDown(ctx context.Context) {
 				if ndPkt.ipv6.DstIP.IsMulticast() {
 					h.Config.DebugLog("forwarding NA from upstream (possible DAD response for %s)", ndPkt.Target())
 					for _, d := range h.Down {
-						buf := ndPkt.Sanitize(d, !h.Config.NoRewrite)
+						buf := ndPkt.Sanitize(d, h.Config)
 						d.Write(buf, d.HW, nil)
 					}
 					continue
@@ -400,7 +400,7 @@ func (h *Hub) forwardUpToDown(ctx context.Context) {
 					h.Config.DebugLog("forwarding multicast RA from %s to all downstream interfaces", h.Up.Name)
 				}
 				for _, d := range h.Down {
-					buf := ndPkt.Sanitize(d, !h.Config.NoRewrite)
+					buf := ndPkt.Sanitize(d, h.Config)
 					d.Write(buf, d.HW, nil)
 				}
 			} else {
@@ -410,7 +410,7 @@ func (h *Hub) forwardUpToDown(ctx context.Context) {
 					if ndPkt.Type() == layers.ICMPv6TypeRouterAdvertisement {
 						h.Config.DebugLog("forwarding unicast RA from %s to %s (dst %s, port %d)", h.Up.Name, d.Name, ndPkt.ipv6.DstIP, n.Port)
 					}
-					buf := ndPkt.Sanitize(d, !h.Config.NoRewrite)
+					buf := ndPkt.Sanitize(d, h.Config)
 					d.Write(buf, d.HW, n.MAC)
 				} else {
 					// Limited flood (cap to 8 ports to avoid amplification)
@@ -421,7 +421,7 @@ func (h *Hub) forwardUpToDown(ctx context.Context) {
 						if i >= 8 {
 							break
 						}
-						buf := ndPkt.Sanitize(d, !h.Config.NoRewrite)
+						buf := ndPkt.Sanitize(d, h.Config)
 						d.Write(buf, d.HW, nil)
 					}
 				}

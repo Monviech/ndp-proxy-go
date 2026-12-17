@@ -156,6 +156,7 @@ Flags
 |------|-------------|---------|
 | `--debug` | Enable verbose packet logging | disabled |
 | `--no-rewrite-lla` | Do not rewrite SLLA/TLLA options | disabled |
+| `--ra-min-lifetime <seconds>` | Minimum nonzero router lifetime in forwarded RAs (0–65535) | 0 (disabled) |
 | `--no-ra` | Disable Router Advertisement forwarding | disabled |
 | `--no-routes` | Disable automatic per-host route installation | disabled |
 | `--no-dad` | Disable DAD proxying (RFC 4389 non-compliant, may cause conflicts) | disabled |
@@ -169,6 +170,17 @@ Flags
 | `--pf=interface:table` | pf table mapping (repeatable), interface optional | none |
 | `--static-prefix <prefix>` | Manually trust an IPv6 prefix for downstream learning (repeatable) | none |
 | `--static-router <address>` | Manually trust an upstream router link-local address (repeatable) | none |
+
+
+Minimum Router Lifetime
+-----------------------
+
+Some clients ignore default routes with short lifetimes. For example,
+`ndp-proxy-go --ra-min-lifetime 300 eth0 eth1` raises a 60-second router
+lifetime to 300 seconds on eth1. Zero (withdrawal) and longer lifetimes
+pass through unchanged. This does not change the advertisement interval,
+prefix lifetimes or other RA options. If upstream advertisements stop
+without a withdrawal, clients may retain a stale default route for longer.
 
 
 Performance Tuning

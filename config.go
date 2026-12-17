@@ -90,6 +90,7 @@ func (f *staticRouterFlag) Set(value string) error {
 // Config holds runtime configuration parsed from command-line flags.
 type Config struct {
 	NoRA           bool
+	RAMinLifetime  uint16 // seconds; zero preserves the upstream lifetime
 	NoRoutes       bool
 	NoDAD          bool
 	NoRewrite      bool
@@ -124,6 +125,7 @@ func ParseFlags() *Config {
 	var staticRouters staticRouterFlag
 
 	flag.BoolVar(&cfg.NoRA, "no-ra", false, "disable forwarding of Router Advertisements (ICMPv6 type 134)")
+	raMinLifetime := flag.Int("ra-min-lifetime", 0, "minimum nonzero router lifetime in forwarded RAs (seconds, 0-65535; 0 disables)")
 	flag.BoolVar(&cfg.NoRoutes, "no-routes", false, "disable per-host route installation and cleanup")
 	flag.BoolVar(&cfg.NoDAD, "no-dad", false, "disable DAD proxying (RFC 4389 non-compliant, may cause conflicts)")
 	flag.BoolVar(&cfg.NoRewrite, "no-rewrite-lla", false, "do not rewrite SLLA/TLLA options (unsafe in L2-isolated setups)")
@@ -139,6 +141,12 @@ func ParseFlags() *Config {
 	flag.Var(&staticPrefixes, "static-prefix", "manually trust an IPv6 prefix for learning/proxying (repeatable)")
 	flag.Var(&staticRouters, "static-router", "manually trust an upstream router link-local address (repeatable)")
 	flag.Parse()
+
+	// RFC 8319 permits the full 16-bit lifetime range.
+	if *raMinLifetime < 0 || *raMinLifetime > 65535 {
+		log.Fatal("--ra-min-lifetime must be between 0 and 65535 seconds")
+	}
+	cfg.RAMinLifetime = uint16(*raMinLifetime)
 
 	// Sanitize values
 	if cfg.CacheTTL <= 0 {
