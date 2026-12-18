@@ -155,7 +155,6 @@ Flags
 | Flag | Description | Default |
 |------|-------------|---------|
 | `--debug` | Enable verbose packet logging | disabled |
-| `--no-rewrite-lla` | Do not rewrite SLLA/TLLA options | disabled |
 | `--no-ra` | Disable Router Advertisement forwarding | disabled |
 | `--no-routes` | Disable automatic per-host route installation | disabled |
 | `--no-dad` | Disable DAD proxying (RFC 4389 non-compliant, may cause conflicts) | disabled |
@@ -279,6 +278,25 @@ Router Advertisements received from downstream are dropped before learning or fo
 6. NA from upstream: multicast NAs are forwarded to all downstream interfaces for DAD;
    unicast NAs are forwarded to a specific downstream port if known, otherwise limited-flooded.
 7. Other unicast packets are routed to the correct downstream interface via per-host routes.
+
+
+How the proxy changes packets
+------------------------------
+
+The proxy rebuilds forwarded Neighbor Discovery packets for the outgoing
+interface and sets the Ethernet source MAC to that interface's MAC address.
+It also rewrites the MAC addresses carried inside Neighbor Discovery options:
+
+- **Source Link-Layer Address (SLLA, type 1):** rewritten in Router Solicitations
+  (RS), Router Advertisements (RA), and Neighbor Solicitations (NS).
+- **Target Link-Layer Address (TLLA, type 2):** rewritten in Neighbor
+  Advertisements (NA).
+
+This makes neighbors send traffic to the proxy instead of an original sender
+on another Ethernet segment. Forwarded RS/RA packets also receive an SLLA option
+if missing. Forwarded RAs use the outgoing interface's link-local IPv6 source
+address when available and carry the Proxy (P) flag. IPv6 payload lengths and
+ICMPv6 checksums are recalculated when packets are rebuilt.
 
 
 Example combination of ndp-proxy-go with radvd

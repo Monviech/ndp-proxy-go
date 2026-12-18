@@ -144,9 +144,9 @@ func main() {
 		}
 	}()
 
-	log.Printf("upstream=%s downstream=%s no-ra=%t no-routes=%t no-dad=%t no-rewrite-lla=%t respond-prefix=%t cache-ttl=%s cache-max=%d route-qps=%d pf-qps=%d pcap-timeout=%s cache-file=%q static-prefixes=%d static-routers=%d",
+	log.Printf("upstream=%s downstream=%s no-ra=%t no-routes=%t no-dad=%t respond-prefix=%t cache-ttl=%s cache-max=%d route-qps=%d pf-qps=%d pcap-timeout=%s cache-file=%q static-prefixes=%d static-routers=%d",
 		up.Name, strings.Join(args[1:], ","),
-		config.NoRA, config.NoRoutes, config.NoDAD, config.NoRewrite, config.RespondPrefix,
+		config.NoRA, config.NoRoutes, config.NoDAD, config.RespondPrefix,
 		config.CacheTTL, config.CacheMax, config.RouteQPS, config.PFQPS, config.PcapTimeout,
 		config.CacheFile, len(config.StaticPrefixes), len(config.StaticRouters))
 

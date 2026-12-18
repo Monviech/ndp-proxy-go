@@ -207,14 +207,9 @@ func (p *NDPacket) ParseRAPrefixes() []RAPrefix {
 	return result
 }
 
-// Sanitize normalizes the packet, marks proxied RAs, and optionally rewrites LLA options and RA source.
-func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
-	if !rewriteOpts && p.Type() != layers.ICMPv6TypeRouterAdvertisement {
-		// No rewriting needed, just return a copy
-		return append([]byte(nil), p.raw...)
-	}
-
-	// Rebuild the packet with rewritten options and/or the RA Proxy flag.
+// Sanitize rebuilds the packet for egress, rewrites LLA options, and marks proxied RAs.
+func (p *NDPacket) Sanitize(egress *Port) []byte {
+	// Rebuild the packet with rewritten options and the RA Proxy flag for RAs.
 	buf := gopacket.NewSerializeBuffer()
 	opts := gopacket.SerializeOptions{
 		FixLengths:       true,
@@ -223,7 +218,7 @@ func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
 
 	// Determine source IP: for RAs, use proxy's link-local to present as explicit router
 	srcIP := p.ipv6.SrcIP
-	if rewriteOpts && p.Type() == layers.ICMPv6TypeRouterAdvertisement && egress.LLA != nil {
+	if p.Type() == layers.ICMPv6TypeRouterAdvertisement && egress.LLA != nil {
 		srcIP = egress.LLA
 	}
 
@@ -247,7 +242,7 @@ func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
 		return append([]byte(nil), p.raw...)
 	}
 
-	// Get the specific ND layer and rewrite options if needed
+	// Get the specific ND layer and rewrite link-layer address options
 	var ndLayer gopacket.SerializableLayer
 
 	switch p.Type() {
@@ -255,24 +250,22 @@ func (p *NDPacket) Sanitize(egress *Port, rewriteOpts bool) []byte {
 		if raLayer := p.getLayer(layers.LayerTypeICMPv6RouterAdvertisement); raLayer != nil {
 			ra := raLayer.(*layers.ICMPv6RouterAdvertisement)
 			ra.Flags |= RAProxyFlag
-			if rewriteOpts {
-				// Rewrite source link-layer address option if it exists
-				ra.Options = rewriteOptions(ra.Options, egress.HW, layers.ICMPv6OptSourceAddress)
-				// Add SLLA option if missing (e.g. when converting P2P RAs to Ethernet)
-				// Saves an extra NS/NA round trip on downstream links
-				hasSourceAddr := false
-				for _, opt := range ra.Options {
-					if opt.Type == layers.ICMPv6OptSourceAddress {
-						hasSourceAddr = true
-						break
-					}
+			// Rewrite source link-layer address option if it exists
+			ra.Options = rewriteOptions(ra.Options, egress.HW, layers.ICMPv6OptSourceAddress)
+			// Add SLLA option if missing (e.g. when converting P2P RAs to Ethernet)
+			// Saves an extra NS/NA round trip on downstream links
+			hasSourceAddr := false
+			for _, opt := range ra.Options {
+				if opt.Type == layers.ICMPv6OptSourceAddress {
+					hasSourceAddr = true
+					break
 				}
-				if !hasSourceAddr && len(egress.HW) >= 6 {
-					ra.Options = append(ra.Options, layers.ICMPv6Option{
-						Type: layers.ICMPv6OptSourceAddress,
-						Data: egress.HW[0:6],
-					})
-				}
+			}
+			if !hasSourceAddr && len(egress.HW) >= 6 {
+				ra.Options = append(ra.Options, layers.ICMPv6Option{
+					Type: layers.ICMPv6OptSourceAddress,
+					Data: egress.HW[0:6],
+				})
 			}
 			ndLayer = ra
 		}
